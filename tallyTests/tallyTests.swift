@@ -1,36 +1,57 @@
-//
-//  tallyTests.swift
-//  tallyTests
-//
-//  Created by Ngonidzashe  Mangudya on 2026/04/21.
-//
-
 import XCTest
 @testable import tally
 
 final class tallyTests: XCTestCase {
+    func testMenuBarLabelShowsTodayCostForBothAgents() {
+        let calendar = Calendar(identifier: .gregorian)
+        let now = Date(timeIntervalSince1970: 1_713_916_800) // 2024-04-22 00:00:00 UTC
+        let today = calendar.startOfDay(for: now)
 
-    override func setUpWithError() throws {
-        // Put setup code here. This method is called before the invocation of each test method in the class.
+        let snapshot = UsageSnapshot(
+            generatedAt: now,
+            dailyUsage: [
+                .codex: [
+                    DailyUsage(day: today, agent: .codex, usage: TokenUsage(totalTokens: 1000), cost: Decimal(string: "12.34")!, topModel: "gpt-5.4")
+                ],
+                .claude: [
+                    DailyUsage(day: today, agent: .claude, usage: TokenUsage(totalTokens: 1000), cost: Decimal(string: "56.78")!, topModel: "claude-sonnet-4-6")
+                ]
+            ],
+            scannedFileCount: 2,
+            skippedFileCount: 0,
+            errors: []
+        )
+
+        XCTAssertEqual(
+            UsageMenuBarLabelFormatter.label(snapshot: snapshot, now: now),
+            "Codex $12.34 | Claude $56.78"
+        )
     }
 
-    override func tearDownWithError() throws {
-        // Put teardown code here. This method is called after the invocation of each test method in the class.
-    }
+    func testMenuBarLabelIgnoresPreviousDayUsage() {
+        let calendar = Calendar(identifier: .gregorian)
+        let now = Date(timeIntervalSince1970: 1_713_916_800)
+        let today = calendar.startOfDay(for: now)
+        let yesterday = calendar.date(byAdding: .day, value: -1, to: today)!
 
-    func testExample() throws {
-        // This is an example of a functional test case.
-        // Use XCTAssert and related functions to verify your tests produce the correct results.
-        // Any test you write for XCTest can be annotated as throws and async.
-        // Mark your test throws to produce an unexpected failure when your test encounters an uncaught error.
-        // Mark your test async to allow awaiting for asynchronous code to complete. Check the results with assertions afterwards.
-    }
+        let snapshot = UsageSnapshot(
+            generatedAt: now,
+            dailyUsage: [
+                .codex: [
+                    DailyUsage(day: yesterday, agent: .codex, usage: TokenUsage(totalTokens: 1000), cost: Decimal(string: "99.99")!, topModel: "gpt-5.4")
+                ],
+                .claude: [
+                    DailyUsage(day: today, agent: .claude, usage: TokenUsage(totalTokens: 1000), cost: Decimal(string: "1.50")!, topModel: "claude-sonnet-4-6")
+                ]
+            ],
+            scannedFileCount: 2,
+            skippedFileCount: 0,
+            errors: []
+        )
 
-    func testPerformanceExample() throws {
-        // This is an example of a performance test case.
-        self.measure {
-            // Put the code you want to measure the time of here.
-        }
+        XCTAssertEqual(
+            UsageMenuBarLabelFormatter.label(snapshot: snapshot, now: now),
+            "Codex $0.00 | Claude $1.50"
+        )
     }
-
 }
